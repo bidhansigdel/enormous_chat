@@ -1,0 +1,855 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Enormous Chat — Global Real-Time Chat</title>
+  <meta name="description" content="Free serverless global chat for PC and mobile with 6-digit codes, secret password login, live world rooms, and private direct messages." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --bg-grad-a: #fffbeb;
+      --bg-grad-b: #f0fdfa;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --teal: #0f766e;
+      --teal-hover: #115e59;
+      --indigo: #4338ca;
+      --indigo-bg: #eef2ff;
+      --indigo-border: #c7d2fe;
+      --danger: #be123c;
+      --period-accent: #b45309;
+    }
+    html.dark {
+      --bg: #0b0f14;
+      --bg-grad-a: #17120c;
+      --bg-grad-b: #0c1a1a;
+      --surface: #131922;
+      --surface-2: #0f151e;
+      --border: #222c3a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --teal: #0d9488;
+      --teal-hover: #14b8a6;
+      --indigo: #818cf8;
+      --indigo-bg: rgba(67, 56, 202, 0.16);
+      --indigo-border: rgba(129, 140, 248, 0.3);
+      --danger: #fb7185;
+      --period-accent: #fbbf24;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); }
+    body.period-morning { --bg-grad-a: #ecfeff; --bg-grad-b: #fef9c3; }
+    body.period-afternoon { --bg-grad-a: #fffbeb; --bg-grad-b: #f0fdfa; }
+    body.period-evening { --bg-grad-a: #fff1f2; --bg-grad-b: #eef2ff; }
+    body.period-night { --bg-grad-a: #e2e8f0; --bg-grad-b: #eef2ff; }
+    html.dark body.period-morning { --bg-grad-a: #081e24; --bg-grad-b: #16180f; }
+    html.dark body.period-afternoon { --bg-grad-a: #1a130b; --bg-grad-b: #0b1c1c; }
+    html.dark body.period-evening { --bg-grad-a: #1b1018; --bg-grad-b: #111322; }
+    html.dark body.period-night { --bg-grad-a: #0b101b; --bg-grad-b: #0d1522; }
+    body { background: linear-gradient(135deg, var(--bg-grad-a), var(--bg), var(--bg-grad-b)); }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+    button, input { font-family: inherit; color: inherit; }
+    button { cursor: pointer; }
+    .hidden { display: none !important; }
+
+    #splash {
+      position: fixed; inset: 0; z-index: 90;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 24px; text-align: center;
+      background: linear-gradient(135deg, var(--bg-grad-a), var(--bg), var(--bg-grad-b));
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #splash.exit { opacity: 0; transform: scale(1.03); pointer-events: none; }
+    .splash-icon {
+      width: 68px; height: 68px; border-radius: 22px; display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, #0f766e, #d97706); color: #fff; font-size: 30px; margin-bottom: 18px;
+      animation: popIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .splash-title { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; animation: slideUp 0.5s 0.1s both; }
+    .splash-sub { font-size: 13px; font-weight: 600; color: var(--period-accent); margin-top: 6px; animation: slideUp 0.5s 0.2s both; }
+    .splash-clock { font-size: 20px; font-weight: 700; margin-top: 18px; animation: slideUp 0.5s 0.25s both; }
+    .splash-date { font-size: 12px; color: var(--muted); margin-top: 4px; animation: slideUp 0.5s 0.25s both; }
+    .splash-bar { width: 170px; height: 4px; border-radius: 999px; background: var(--border); overflow: hidden; margin-top: 24px; }
+    .splash-bar > div { height: 100%; width: 100%; background: linear-gradient(90deg, #0f766e, #f59e0b); transform-origin: left; animation: barSweep 1.15s ease-out both; }
+    @keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(0.9); } to { opacity: 1; transform: none; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    @keyframes barSweep { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+    @media (prefers-reduced-motion: reduce) { .splash-icon, .splash-title, .splash-sub, .splash-clock, .splash-date, .splash-bar > div { animation: none; } }
+
+    #toasts { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 95; display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100% - 32px)); pointer-events: none; }
+    .toast { background: #0f172a; color: #fff; padding: 12px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; text-align: center; box-shadow: 0 12px 24px rgba(0,0,0,0.2); pointer-events: auto; }
+    .toast.success { background: #0f766e; }
+    .toast.error { background: #be123c; }
+    #modal-overlay { position: fixed; inset: 0; z-index: 92; background: rgba(2,6,23,0.55); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+    .modal-card { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 24px; }
+    .modal-card h3 { font-size: 17px; font-weight: 700; margin-bottom: 8px; }
+    .modal-card p { font-size: 13px; color: var(--muted); line-height: 1.5; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 10px; }
+
+    .btn { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1px solid transparent; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background 0.15s, opacity 0.15s; white-space: nowrap; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-teal { background: var(--teal); color: #fff; }
+    .btn-teal:hover:not(:disabled) { background: var(--teal-hover); }
+    .btn-indigo { background: #4338ca; color: #fff; }
+    .btn-indigo:hover:not(:disabled) { background: #3730a3; }
+    .btn-ghost { background: var(--surface-2); border-color: var(--border); color: var(--text); }
+    .btn-danger { background: #be123c; color: #fff; }
+    .input { width: 100%; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); font-size: 14px; outline: none; }
+    .input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18); }
+    .pw-wrap { position: relative; display: flex; align-items: center; }
+    .pw-wrap .input { padding-right: 64px; }
+    .pw-toggle { position: absolute; right: 8px; background: none; border: none; font-size: 12px; font-weight: 700; color: var(--muted); padding: 6px 8px; }
+
+    .welcome-wrap { min-height: 100vh; display: flex; flex-direction: column; }
+    .top-header { max-width: 1120px; width: 100%; margin: 0 auto; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+    .welcome-main { flex: 1; max-width: 1120px; width: 100%; margin: 0 auto; padding: 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
+    .eyebrow { font-size: 12px; font-weight: 700; color: var(--period-accent); margin-bottom: 10px; }
+    .hero-title { font-size: clamp(28px, 4vw, 42px); font-weight: 800; line-height: 1.08; letter-spacing: -0.02em; margin-bottom: 14px; }
+    .hero-desc { font-size: 15px; color: var(--muted); line-height: 1.6; margin-bottom: 22px; max-width: 500px; }
+    .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: 24px; padding: 22px; box-shadow: 0 8px 24px rgba(15,23,42,0.05); }
+    .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface-2); border-radius: 12px; margin-bottom: 18px; }
+    .tab-btn { min-height: 40px; border: none; border-radius: 8px; background: transparent; font-size: 13px; font-weight: 600; color: var(--muted); }
+    .tab-btn.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    .digits { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 14px; }
+    .digit-in { height: 50px; width: 100%; text-align: center; font-size: 20px; font-weight: 700; border-radius: 12px; border: 1px solid var(--indigo-border); background: var(--indigo-bg); color: var(--indigo); outline: none; }
+    .digit-in:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(67,56,202,0.2); }
+    .field-lbl { display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 600; color: var(--muted); margin-bottom: 8px; }
+    .clock-card { border-radius: 28px; border: 1px solid var(--border); padding: 36px; min-height: 420px; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(155deg, rgba(15,118,110,0.16), rgba(217,119,6,0.14), rgba(67,56,202,0.12)), var(--surface); }
+    .big-clock { font-size: clamp(34px, 4.5vw, 52px); font-weight: 700; letter-spacing: -0.02em; }
+    .big-date { font-size: 15px; color: var(--muted); margin-top: 6px; font-weight: 500; }
+    .welcome-foot { max-width: 1120px; width: 100%; margin: 0 auto; padding: 18px 24px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    .workspace { height: 100dvh; display: flex; overflow: hidden; }
+    .sidebar { width: 320px; flex-shrink: 0; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+    .sb-head { height: 64px; padding: 0 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sb-time { padding: 9px 16px; border-bottom: 1px solid var(--border); background: rgba(245, 158, 11, 0.09); display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+    .sb-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .sb-foot { padding: 12px 16px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .room-btn { width: 100%; min-height: 58px; padding: 10px 12px; border-radius: 14px; border: none; background: transparent; display: flex; align-items: center; gap: 12px; text-align: left; margin-bottom: 4px; }
+    .room-btn:hover { background: var(--surface-2); }
+    .room-btn.active { background: rgba(15, 118, 110, 0.12); color: var(--teal); }
+    .avatar { width: 38px; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+    .chat-stage { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
+    .chat-head { height: 64px; padding: 0 16px; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .chat-scroll { flex: 1; overflow-y: auto; padding: 20px 16px; }
+    .chat-inner { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .msg-row { display: flex; align-items: flex-end; gap: 8px; }
+    .msg-row.me { justify-content: flex-end; }
+    .bubble { max-width: min(76%, 520px); padding: 10px 14px; border-radius: 18px; font-size: 14px; line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
+    .bubble.me { background: var(--teal); color: #fff; border-bottom-right-radius: 4px; }
+    .bubble.other { background: var(--surface); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .msg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 4px; font-size: 10px; opacity: 0.8; }
+    .del-btn { background: none; border: none; color: inherit; opacity: 0.75; font-size: 11px; text-decoration: underline; }
+    .del-btn:hover { opacity: 1; }
+    .composer { background: var(--surface); border-top: 1px solid var(--border); padding: 10px 16px max(12px, env(safe-area-inset-bottom)); }
+    .composer-inner { max-width: 780px; margin: 0 auto; display: flex; align-items: center; gap: 8px; }
+    .back-btn { display: none; }
+    .error-box { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(190,18,60,0.1); border: 1px solid rgba(190,18,60,0.3); color: var(--danger); font-size: 12px; font-weight: 500; }
+
+    @media (max-width: 860px) {
+      .welcome-main { grid-template-columns: 1fr; padding: 16px; gap: 22px; }
+      .clock-card { min-height: 180px; padding: 24px; }
+      .sidebar { width: 100%; }
+      .workspace.show-chat .sidebar { display: none; }
+      .workspace:not(.show-chat) .chat-stage { display: none; }
+      .back-btn { display: inline-flex; }
+    }
+  </style>
+</head>
+<body class="period-afternoon">
+  <div id="splash">
+    <div class="splash-icon">✦</div>
+    <div class="splash-title">Enormous Chat</div>
+    <div class="splash-sub" id="splash-greeting">Good afternoon · Created by Bidhan</div>
+    <div class="splash-clock mono" id="splash-clock">--:--:--</div>
+    <div class="splash-date" id="splash-date">Loading date...</div>
+    <div class="splash-bar"><div></div></div>
+  </div>
+
+  <div id="toasts"></div>
+
+  <div id="modal-overlay" class="hidden">
+    <div class="modal-card">
+      <h3 id="modal-title">Confirm</h3>
+      <p id="modal-desc"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" style="flex:1" id="modal-cancel">Cancel</button>
+        <button class="btn btn-danger" style="flex:1" id="modal-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="root"></div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-auth.js';
+    import {
+      getFirestore, collection, doc, getDoc, deleteDoc, query, where, orderBy, limit,
+      onSnapshot, writeBatch, serverTimestamp, Timestamp
+    } from 'https://www.gstatic.com/firebasejs/11.4.0/firebase-firestore.js';
+
+    const FIREBASE_CONFIG = {
+      projectId: 'mythic-node-pc70r',
+      appId: '1:122534005601:web:36d61aa2030c50a2025320',
+      apiKey: 'AIzaSyBoZeq2DWCTgpENGqDvT72OZU2SUc5TwaI',
+      authDomain: 'mythic-node-pc70r.firebaseapp.com',
+      firestoreDatabaseId: 'ai-studio-886c57a4-435f-4cc1-8546-d728bf4a1acb',
+      storageBucket: 'mythic-node-pc70r.firebasestorage.app',
+      messagingSenderId: '122534005601',
+    };
+
+    const CHANNELS = [
+      { id: 'world', name: 'World Chat', desc: 'Open room for everyone worldwide' },
+      { id: 'tech', name: 'Tech Talk', desc: 'Code, gadgets, apps, and builders' },
+      { id: 'gaming', name: 'Gaming', desc: 'Squads, tips, and releases' },
+      { id: 'hangout', name: 'Hangout', desc: 'Music, movies, casual lounge' },
+    ];
+    const COLORS = ['#0F766E', '#4338CA', '#0369A1', '#B45309', '#BE123C', '#334155'];
+    const EMOJIS = ['👋', '😂', '❤️', '👍', '🔥', '🙌', '✨'];
+
+    const safeGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+    const safeSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const safeColor = (c, fb = '#0F766E') => /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? c : fb;
+    const randCode = () => String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    const toMs = (v) => v instanceof Timestamp ? v.toMillis() : (typeof v === 'number' ? v : Date.now());
+    const fmtTime = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+    const getPeriod = (d = new Date()) => {
+      const h = d.getHours();
+      if (h >= 5 && h < 12) return { key: 'morning', label: 'Good morning' };
+      if (h >= 12 && h < 17) return { key: 'afternoon', label: 'Good afternoon' };
+      if (h >= 17 && h < 21) return { key: 'evening', label: 'Good evening' };
+      return { key: 'night', label: 'Good night' };
+    };
+
+    const hashPin = async (pin) => {
+      const clean = String(pin || '').trim();
+      if (!clean) return '';
+      if (!globalThis.crypto?.subtle) throw new Error('Use HTTPS or localhost for secret password encryption.');
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clean));
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    };
+
+    const toast = (msg, tone = 'info') => {
+      const wrap = document.getElementById('toasts');
+      const el = document.createElement('div');
+      el.className = `toast ${tone}`;
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    };
+
+    const confirmDialog = (title, desc, onOk) => {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-desc').textContent = desc;
+      const overlay = document.getElementById('modal-overlay');
+      overlay.classList.remove('hidden');
+      document.getElementById('modal-cancel').onclick = () => overlay.classList.add('hidden');
+      document.getElementById('modal-ok').onclick = () => { overlay.classList.add('hidden'); onOk(); };
+    };
+
+    const bindPasswordToggles = () => {
+      document.querySelectorAll('[data-pw]').forEach((btn) => {
+        btn.onclick = () => {
+          const inp = document.getElementById(btn.dataset.pw);
+          if (!inp) return;
+          const show = inp.type === 'password';
+          inp.type = show ? 'text' : 'password';
+          btn.textContent = show ? 'Hide' : 'Show';
+        };
+      });
+    };
+
+    const updateClockText = () => {
+      const now = new Date();
+      const t = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const d = now.toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+      const p = getPeriod(now);
+      document.body.className = `period-${p.key}`;
+      const sc = document.getElementById('splash-clock'); if (sc) sc.textContent = t;
+      const sd = document.getElementById('splash-date'); if (sd) sd.textContent = d;
+      const sg = document.getElementById('splash-greeting'); if (sg) sg.textContent = `${p.label} · Created by Bidhan`;
+      document.querySelectorAll('[data-clock]').forEach((el) => { el.textContent = t; });
+      document.querySelectorAll('[data-date]').forEach((el) => { el.textContent = d; });
+      document.querySelectorAll('[data-greeting]').forEach((el) => { el.textContent = p.label; });
+    };
+    updateClockText();
+    setInterval(updateClockText, 1000);
+    setTimeout(() => {
+      const sp = document.getElementById('splash');
+      if (sp) { sp.classList.add('exit'); setTimeout(() => sp.remove(), 360); }
+    }, 1250);
+
+    if (safeGet('enormous_chat_theme') === 'dark') document.documentElement.classList.add('dark');
+    const toggleTheme = () => {
+      const dark = document.documentElement.classList.toggle('dark');
+      safeSet('enormous_chat_theme', dark ? 'dark' : 'light');
+    };
+
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = getAuth(app);
+    const db = getFirestore(app, FIREBASE_CONFIG.firestoreDatabaseId);
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+
+    const state = {
+      user: null,
+      profile: null,
+      unlocked: true,
+      tab: 'signup',
+      loginStep: 1,
+      signupCode: randCode(),
+      loginCode: safeGet('enormous_chat_last_code') || '',
+      pendingIntent: null,
+      setupNotice: '',
+      authError: '',
+      sbTab: 'world',
+      active: { kind: 'world', id: 'world' },
+      directChats: [],
+      messages: [],
+      showChatMobile: false,
+      unsubChats: null,
+      unsubMsgs: null,
+    };
+
+    const cleanupSubs = () => {
+      if (state.unsubChats) { state.unsubChats(); state.unsubChats = null; }
+      if (state.unsubMsgs) { state.unsubMsgs(); state.unsubMsgs = null; }
+    };
+
+    const render = () => {
+      const root = document.getElementById('root');
+      if (!state.user) return renderWelcome(root);
+      if (!state.profile) return renderSetup(root);
+      if (state.profile.pinHash && !state.unlocked) return renderUnlock(root);
+      renderWorkspace(root);
+    };
+
+    const bindDigits = (prefix, onUpdate) => {
+      const ins = Array.from({ length: 6 }, (_, i) => document.getElementById(`${prefix}-${i}`));
+      ins.forEach((inp, i) => {
+        if (!inp) return;
+        inp.addEventListener('input', () => {
+          const clean = inp.value.replace(/\D/g, '');
+          if (clean.length > 1) {
+            const full = clean.slice(0, 6);
+            ins.forEach((b, j) => { b.value = full[j] || ''; });
+            onUpdate(full);
+            ins[Math.min(5, full.length - 1)]?.focus();
+            return;
+          }
+          inp.value = clean;
+          onUpdate(ins.map((b) => b.value).join(''));
+          if (clean && i < 5) ins[i + 1].focus();
+        });
+        inp.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !inp.value && i > 0) {
+            ins[i - 1].value = '';
+            onUpdate(ins.map((b) => b.value).join(''));
+            ins[i - 1].focus();
+          }
+        });
+      });
+    };
+
+    const renderWelcome = (root) => {
+      const digitsHtml = (prefix, val) => Array.from({ length: 6 }, (_, i) =>
+        `<input id="${prefix}-${i}" class="digit-in mono" inputmode="numeric" maxlength="6" value="${esc(val[i] || '')}" aria-label="Digit ${i + 1}" />`
+      ).join('');
+
+      const formHtml = state.tab === 'signup'
+        ? `<form id="signup-form" style="display:flex;flex-direction:column;gap:14px;">
+            <div>
+              <div class="field-lbl"><span>1. Choose your 6-digit number</span><button type="button" id="rand-btn" style="background:none;border:none;color:var(--teal);font-weight:700;">Random</button></div>
+              <div class="digits">${digitsHtml('su', state.signupCode)}</div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div class="field-lbl" style="margin:0;"><span>2. Secret password (4–16 chars)</span></div>
+              <div class="pw-wrap"><input id="su-pass" type="password" maxlength="16" class="input" placeholder="Create secret password" /><button type="button" class="pw-toggle" data-pw="su-pass">Show</button></div>
+              <div class="pw-wrap"><input id="su-conf" type="password" maxlength="16" class="input" placeholder="Confirm secret password" /><button type="button" class="pw-toggle" data-pw="su-conf">Show</button></div>
+            </div>
+            <button type="submit" class="btn btn-teal">Create Profile #${esc(state.signupCode)} →</button>
+          </form>`
+        : state.loginStep === 1
+          ? `<form id="login-s1" style="display:flex;flex-direction:column;gap:14px;">
+              <div>
+                <div class="field-lbl"><span>Step 1 of 2 · Enter your 6-digit number</span></div>
+                <div class="digits">${digitsHtml('li', state.loginCode)}</div>
+              </div>
+              <button type="submit" class="btn btn-indigo">Continue to Secret Password →</button>
+            </form>`
+          : `<form id="login-s2" style="display:flex;flex-direction:column;gap:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:14px;background:var(--indigo-bg);border:1px solid var(--indigo-border);">
+                <div><div style="font-size:11px;color:var(--muted);">Step 2 of 2 · Logging in to</div><div class="mono" style="font-size:18px;font-weight:700;color:var(--indigo);">#${esc(state.loginCode)}</div></div>
+                <button type="button" id="li-back" class="btn btn-ghost" style="min-height:36px;padding:0 12px;font-size:12px;">Change</button>
+              </div>
+              <div class="pw-wrap"><input id="li-pass" type="password" maxlength="16" class="input" placeholder="Enter your secret password" autofocus /><button type="button" class="pw-toggle" data-pw="li-pass">Show</button></div>
+              <button type="submit" class="btn btn-indigo">Verify & Log In to #${esc(state.loginCode)} →</button>
+            </form>`;
+
+      root.innerHTML = `<div class="welcome-wrap">
+        <header class="top-header">
+          <div class="brand">Enormous Chat</div>
+          <button class="btn btn-ghost" id="theme-btn" style="min-height:40px;padding:0 12px;">Theme</button>
+        </header>
+        <main class="welcome-main">
+          <div>
+            <div class="eyebrow"><span data-greeting>Good afternoon</span> · Created by Bidhan</div>
+            <h1 class="hero-title">Message anyone around the world from any device.</h1>
+            <p class="hero-desc">Free serverless global chat for PC and mobile. Sign up with your 6-digit number and secret password, then join live world rooms or message privately worldwide.</p>
+            <div class="auth-card">
+              <div class="tabs">
+                <button type="button" class="tab-btn ${state.tab === 'signup' ? 'active' : ''}" id="tab-signup">Sign Up</button>
+                <button type="button" class="tab-btn ${state.tab === 'login' ? 'active' : ''}" id="tab-login">Log In</button>
+              </div>
+              ${formHtml}
+              ${state.authError ? `<div class="error-box">${esc(state.authError)}</div>` : ''}
+            </div>
+          </div>
+          <div class="clock-card">
+            <div>
+              <div class="big-clock mono" data-clock>--:--:--</div>
+              <div class="big-date" data-date>Loading date...</div>
+            </div>
+            <div>
+              <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">PC · Mobile · Any Wi-Fi or mobile data</div>
+              <div style="font-size:16px;font-weight:700;">Live global rooms + private 6-digit direct chats</div>
+            </div>
+          </div>
+        </main>
+        <footer class="welcome-foot"><span>Enormous Chat · Created by Bidhan</span><span>Serverless global sync via Cloud Firestore</span></footer>
+      </div>`;
+
+      updateClockText();
+      bindPasswordToggles();
+      document.getElementById('theme-btn').onclick = toggleTheme;
+      document.getElementById('tab-signup').onclick = () => { state.tab = 'signup'; state.loginStep = 1; state.authError = ''; render(); };
+      document.getElementById('tab-login').onclick = () => { state.tab = 'login'; state.loginStep = 1; state.authError = ''; render(); };
+
+      if (state.tab === 'signup') {
+        document.getElementById('rand-btn').onclick = () => { state.signupCode = randCode(); render(); };
+        bindDigits('su', (val) => { state.signupCode = val; });
+        document.getElementById('signup-form').onsubmit = async (e) => {
+          e.preventDefault();
+          const pass = document.getElementById('su-pass').value.trim();
+          const conf = document.getElementById('su-conf').value.trim();
+          if (!/^\d{6}$/.test(state.signupCode)) { state.authError = 'Choose a valid 6-digit number.'; render(); return; }
+          if (pass.length < 4 || pass.length > 16) { state.authError = 'Secret password must be 4–16 characters.'; render(); return; }
+          if (pass !== conf) { state.authError = 'Secret passwords do not match.'; render(); return; }
+          state.authError = '';
+          state.pendingIntent = { mode: 'signup', code: state.signupCode, password: pass };
+          try { await signInWithPopup(auth, provider); } catch { state.pendingIntent = null; state.authError = 'Sign-in was canceled or domain is not authorized in Firebase.'; render(); }
+        };
+      } else if (state.loginStep === 1) {
+        bindDigits('li', (val) => { state.loginCode = val; });
+        document.getElementById('login-s1').onsubmit = (e) => {
+          e.preventDefault();
+          if (!/^\d{6}$/.test(state.loginCode)) { state.authError = 'Enter your 6-digit number.'; render(); return; }
+          state.authError = '';
+          state.loginStep = 2;
+          render();
+        };
+      } else {
+        document.getElementById('li-back').onclick = () => { state.loginStep = 1; state.authError = ''; render(); };
+        document.getElementById('login-s2').onsubmit = async (e) => {
+          e.preventDefault();
+          const pass = document.getElementById('li-pass').value.trim();
+          if (pass.length < 4) { state.authError = 'Enter your secret password.'; render(); return; }
+          state.authError = '';
+          state.pendingIntent = { mode: 'login', code: state.loginCode, password: pass };
+          try { await signInWithPopup(auth, provider); } catch { state.pendingIntent = null; state.authError = 'Sign-in was canceled or domain is not authorized in Firebase.'; render(); }
+        };
+      }
+    };
+
+    const renderSetup = (root) => {
+      const intent = state.pendingIntent || {};
+      const initCode = /^\d{6}$/.test(intent.code || '') ? intent.code : randCode();
+      root.innerHTML = `<div class="welcome-wrap" style="align-items:center;justify-content:center;padding:20px;">
+        <form id="setup-form" class="auth-card" style="max-width:420px;width:100%;display:flex;flex-direction:column;gap:14px;">
+          <h2 style="font-size:20px;font-weight:800;">Finish Sign Up</h2>
+          <p style="font-size:13px;color:var(--muted);">Claim your permanent 6-digit chat number and secret password.</p>
+          ${state.setupNotice ? `<div class="error-box" style="margin-top:0;">${esc(state.setupNotice)}</div>` : ''}
+          <input id="st-code" class="input mono" maxlength="6" value="${esc(initCode)}" placeholder="6-digit number" style="text-align:center;font-size:20px;font-weight:700;letter-spacing:0.2em;" />
+          <input id="st-nick" class="input" maxlength="32" placeholder="Display alias (optional)" />
+          <div class="pw-wrap"><input id="st-pass" type="password" class="input" maxlength="16" value="${esc(intent.password || '')}" placeholder="Secret password (4–16 chars)" /><button type="button" class="pw-toggle" data-pw="st-pass">Show</button></div>
+          <div class="pw-wrap"><input id="st-conf" type="password" class="input" maxlength="16" value="${esc(intent.password || '')}" placeholder="Confirm password" /><button type="button" class="pw-toggle" data-pw="st-conf">Show</button></div>
+          <button type="submit" class="btn btn-teal">Enter Global Chat →</button>
+          <button type="button" id="st-out" class="btn btn-ghost">Switch User</button>
+        </form>
+      </div>`;
+      bindPasswordToggles();
+      document.getElementById('st-out').onclick = () => signOut(auth);
+      document.getElementById('setup-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('st-code').value.replace(/\D/g, '').slice(0, 6);
+        const nick = document.getElementById('st-nick').value.trim().slice(0, 32);
+        const pass = document.getElementById('st-pass').value.trim();
+        const conf = document.getElementById('st-conf').value.trim();
+        if (!/^\d{6}$/.test(code)) return toast('Code must be 6 digits.', 'error');
+        if (pass.length < 4 || pass.length > 16 || pass !== conf) return toast('Check your secret password (4–16 chars).', 'error');
+        try {
+          const taken = await getDoc(doc(db, 'publicCodes', code));
+          if (taken.exists()) {
+            state.setupNotice = `Code #${code} is already logged in by another user. Please choose a different 6-digit code.`;
+            toast(state.setupNotice, 'error');
+            render();
+            return;
+          }
+          const pinHash = await hashPin(pass);
+          const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+          const batch = writeBatch(db);
+          batch.set(doc(db, 'users', state.user.uid), { uid: state.user.uid, code, nickname: nick, avatarColor: color, pinHash, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          batch.set(doc(db, 'publicCodes', code), { code, ownerUid: state.user.uid, nickname: nick, avatarColor: color, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+          await batch.commit();
+          state.profile = { uid: state.user.uid, code, nickname: nick, avatarColor: color, pinHash };
+          state.unlocked = true;
+          safeSet('enormous_chat_last_code', code);
+          state.pendingIntent = null;
+          state.setupNotice = '';
+          startSubs();
+          render();
+        } catch (err) {
+          toast(err?.message || 'Could not create profile.', 'error');
+        }
+      };
+    };
+
+    const renderUnlock = (root) => {
+      root.innerHTML = `<div class="welcome-wrap" style="align-items:center;justify-content:center;padding:20px;">
+        <form id="ul-form" class="auth-card" style="max-width:360px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px;">
+          <h2 style="font-size:20px;font-weight:800;">Enter Secret Password</h2>
+          <p class="mono" style="font-size:13px;color:var(--indigo);font-weight:700;">Profile #${esc(state.profile.code)}</p>
+          <div class="pw-wrap"><input id="ul-pass" type="password" class="input" placeholder="Secret password" autofocus /><button type="button" class="pw-toggle" data-pw="ul-pass">Show</button></div>
+          <button type="submit" class="btn btn-teal">Unlock Chat</button>
+          <button type="button" id="ul-out" class="btn btn-ghost">Log in with another code</button>
+        </form>
+      </div>`;
+      bindPasswordToggles();
+      document.getElementById('ul-out').onclick = () => signOut(auth);
+      document.getElementById('ul-form').onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const h = await hashPin(document.getElementById('ul-pass').value);
+          if (h === state.profile.pinHash) { state.unlocked = true; startSubs(); render(); }
+          else toast('Incorrect secret password.', 'error');
+        } catch (err) {
+          toast(err?.message || 'Verification failed.', 'error');
+        }
+      };
+    };
+
+    const startSubs = () => {
+      cleanupSubs();
+      state.unsubChats = onSnapshot(
+        query(collection(db, 'directChats'), where('participantUids', 'array-contains', state.user.uid), limit(30)),
+        (snap) => {
+          state.directChats = snap.docs.map((d) => d.data({ serverTimestamps: 'estimate' }))
+            .sort((a, b) => toMs(b.updatedAt) - toMs(a.updatedAt));
+          if (state.sbTab === 'direct' || state.active.kind === 'direct') renderWorkspaceListAndHead();
+        },
+        () => toast('Could not sync direct chats.', 'error')
+      );
+      subscribeMessages();
+    };
+
+    const subscribeMessages = () => {
+      if (state.unsubMsgs) state.unsubMsgs();
+      const path = state.active.kind === 'world'
+        ? `worldChannels/${state.active.id}/messages`
+        : `directChats/${state.active.id}/messages`;
+      state.unsubMsgs = onSnapshot(
+        query(collection(db, path), orderBy('createdAt', 'desc'), limit(60)),
+        (snap) => {
+          state.messages = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: 'estimate' }) })).reverse();
+          renderMessages();
+        },
+        () => toast('Could not load messages.', 'error')
+      );
+    };
+
+    const openDM = async (rawCode) => {
+      const code = String(rawCode || '').replace(/\D/g, '').slice(0, 6);
+      if (!/^\d{6}$/.test(code)) return toast('Enter a valid 6-digit code.', 'error');
+      if (code === state.profile.code) return toast('That is your own code.', 'info');
+      try {
+        const snap = await getDoc(doc(db, 'publicCodes', code));
+        if (!snap.exists()) return toast(`No user found with code #${code}.`, 'error');
+        const peer = snap.data();
+        const [a, b] = state.user.uid < peer.ownerUid ? [state.user.uid, peer.ownerUid] : [peer.ownerUid, state.user.uid];
+        const chatId = `${a}_${b}`;
+        const chatRef = doc(db, 'directChats', chatId);
+        const existing = await getDoc(chatRef);
+        if (!existing.exists()) {
+          const meIsA = state.user.uid === a;
+          try {
+            const batch = writeBatch(db);
+            batch.set(chatRef, {
+              chatId, participantUids: [a, b], participantA: a, participantB: b,
+              codeA: meIsA ? state.profile.code : peer.code,
+              codeB: meIsA ? peer.code : state.profile.code,
+              nicknameA: meIsA ? state.profile.nickname : peer.nickname,
+              nicknameB: meIsA ? peer.nickname : state.profile.nickname,
+              colorA: meIsA ? state.profile.avatarColor : peer.avatarColor,
+              colorB: meIsA ? peer.avatarColor : state.profile.avatarColor,
+              lastMessage: '', lastSenderCode: '', createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+            });
+            await batch.commit();
+          } catch (createErr) {
+            const retry = await getDoc(chatRef);
+            if (!retry.exists()) throw createErr;
+          }
+        }
+        state.sbTab = 'direct';
+        state.active = { kind: 'direct', id: chatId };
+        state.showChatMobile = true;
+        subscribeMessages();
+        render();
+      } catch {
+        toast('Could not open direct chat.', 'error');
+      }
+    };
+
+    const deleteMessage = async (msgId) => {
+      const ref = state.active.kind === 'world'
+        ? doc(db, 'worldChannels', state.active.id, 'messages', msgId)
+        : doc(db, 'directChats', state.active.id, 'messages', msgId);
+      try {
+        await deleteDoc(ref);
+      } catch {
+        toast('Could not delete message.', 'error');
+      }
+    };
+
+    const renderMessages = () => {
+      const box = document.getElementById('msg-list');
+      const scroller = document.getElementById('chat-scroller');
+      if (!box) return;
+      if (state.messages.length === 0) {
+        box.innerHTML = `<div style="text-align:center;color:var(--muted);padding:48px 16px;font-size:14px;">No messages yet. Say hello to everyone!</div>`;
+        return;
+      }
+      box.innerHTML = state.messages.map((m) => {
+        const isMe = m.senderUid === state.user.uid;
+        const label = m.senderNickname || `User #${m.senderCode}`;
+        return `<div class="msg-row ${isMe ? 'me' : ''}">
+          ${!isMe ? `<button type="button" data-dm="${esc(m.senderCode)}" class="avatar" style="background:${safeColor(m.senderColor)};border:none;" title="Message #${esc(m.senderCode)}">${esc((m.senderNickname || m.senderCode).slice(0,2).toUpperCase())}</button>` : ''}
+          <div>
+            ${!isMe && state.active.kind === 'world' ? `<div class="msg-meta">${esc(label)} · <span class="mono">#${esc(m.senderCode)}</span></div>` : ''}
+            <div class="bubble ${isMe ? 'me' : 'other'}">
+              <div>${esc(m.text)}</div>
+              <div class="msg-foot">
+                <span class="mono">${fmtTime(toMs(m.createdAt))}</span>
+                ${isMe ? `<button type="button" class="del-btn" data-del="${esc(m.id)}">Delete</button>` : ''}
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+      box.querySelectorAll('[data-dm]').forEach((btn) => { btn.onclick = () => openDM(btn.dataset.dm); });
+      box.querySelectorAll('[data-del]').forEach((btn) => { btn.onclick = () => deleteMessage(btn.dataset.del); });
+      if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    };
+
+    const renderWorkspaceListAndHead = () => {
+      const list = document.getElementById('sb-list');
+      const title = document.getElementById('chat-title');
+      if (!list || !title) return;
+      if (state.active.kind === 'world') {
+        const ch = CHANNELS.find((c) => c.id === state.active.id) || CHANNELS[0];
+        title.textContent = ch.name;
+      } else {
+        const dm = state.directChats.find((c) => c.chatId === state.active.id);
+        if (dm) {
+          const isA = dm.participantA === state.user.uid;
+          title.textContent = (isA ? dm.nicknameB : dm.nicknameA) || `User #${isA ? dm.codeB : dm.codeA}`;
+        }
+      }
+      if (state.sbTab === 'world') {
+        list.innerHTML = CHANNELS.map((c) => `<button type="button" class="room-btn ${state.active.kind === 'world' && state.active.id === c.id ? 'active' : ''}" data-ch="${c.id}">
+          <div class="avatar" style="background:${state.active.kind === 'world' && state.active.id === c.id ? '#0f766e' : '#334155'}">#</div>
+          <div style="min-width:0;"><div style="font-weight:700;font-size:14px;">${esc(c.name)}</div><div style="font-size:12px;color:var(--muted);">${esc(c.desc)}</div></div>
+        </button>`).join('');
+        list.querySelectorAll('[data-ch]').forEach((b) => {
+          b.onclick = () => { state.active = { kind: 'world', id: b.dataset.ch }; state.showChatMobile = true; subscribeMessages(); render(); };
+        });
+      } else {
+        const dmRows = state.directChats.map((dm) => {
+          const isA = dm.participantA === state.user.uid;
+          const code = isA ? dm.codeB : dm.codeA;
+          const nick = (isA ? dm.nicknameB : dm.nicknameA) || `User #${code}`;
+          const col = isA ? dm.colorB : dm.colorA;
+          return `<button type="button" class="room-btn ${state.active.kind === 'direct' && state.active.id === dm.chatId ? 'active' : ''}" data-chat="${esc(dm.chatId)}">
+            <div class="avatar" style="background:${safeColor(col, '#4338CA')}">${esc(nick.slice(0,2).toUpperCase())}</div>
+            <div style="min-width:0;flex:1;"><div style="font-weight:700;font-size:14px;">${esc(nick)}</div><div style="font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(dm.lastMessage || `Code #${code}`)}</div></div>
+          </button>`;
+        }).join('');
+        list.innerHTML = `<form id="dm-form" style="display:flex;gap:8px;margin-bottom:14px;">
+          <input id="dm-code" class="input mono" maxlength="6" placeholder="Friend 6-digit code" />
+          <button type="submit" class="btn btn-teal">Go</button>
+        </form>${dmRows || `<div style="text-align:center;color:var(--muted);font-size:12px;padding:24px 8px;">No direct chats yet. Enter a 6-digit code above.</div>`}`;
+        document.getElementById('dm-form').onsubmit = (e) => { e.preventDefault(); openDM(document.getElementById('dm-code').value); };
+        list.querySelectorAll('[data-chat]').forEach((b) => {
+          b.onclick = () => { state.active = { kind: 'direct', id: b.dataset.chat }; state.showChatMobile = true; subscribeMessages(); render(); };
+        });
+      }
+    };
+
+    const renderWorkspace = (root) => {
+      root.innerHTML = `<div class="workspace ${state.showChatMobile ? 'show-chat' : ''}">
+        <aside class="sidebar">
+          <div class="sb-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <div class="avatar" style="background:${safeColor(state.profile.avatarColor)}">${esc((state.profile.nickname || state.profile.code).slice(0,2).toUpperCase())}</div>
+              <div style="min-width:0;">
+                <div style="font-size:14px;font-weight:700;">Enormous Chat</div>
+                <div class="mono" style="font-size:12px;font-weight:700;color:var(--indigo);">#${esc(state.profile.code)}</div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-ghost" id="ws-theme" style="min-height:36px;padding:0 10px;font-size:12px;">Theme</button>
+          </div>
+          <div class="sb-time"><strong style="color:var(--period-accent)" data-greeting>Good afternoon</strong><span class="mono" data-clock>--:--:--</span></div>
+          <div style="padding:10px 12px 0;"><div class="tabs" style="margin:0;">
+            <button type="button" class="tab-btn ${state.sbTab === 'world' ? 'active' : ''}" id="sb-world">World Rooms</button>
+            <button type="button" class="tab-btn ${state.sbTab === 'direct' ? 'active' : ''}" id="sb-direct">Direct Chats</button>
+          </div></div>
+          <div class="sb-body" id="sb-list"></div>
+          <div class="sb-foot"><span>By Bidhan</span><button type="button" id="ws-out" style="background:none;border:none;color:var(--danger);font-weight:700;">Switch User</button></div>
+        </aside>
+        <main class="chat-stage">
+          <div class="chat-head">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+              <button type="button" class="btn btn-ghost back-btn" id="mob-back" style="min-height:38px;padding:0 12px;">←</button>
+              <strong id="chat-title" style="font-size:15px;">World Chat</strong>
+            </div>
+            ${state.active.kind === 'direct' ? `<button type="button" class="btn btn-ghost" id="clear-dm" style="min-height:36px;padding:0 12px;font-size:12px;color:var(--danger);">Clear</button>` : ''}
+          </div>
+          <div class="chat-scroll" id="chat-scroller"><div class="chat-inner" id="msg-list"></div></div>
+          <div class="composer">
+            <div style="max-width:780px;margin:0 auto 6px;display:flex;gap:4px;">${EMOJIS.map((em) => `<button type="button" data-em="${em}" style="background:none;border:none;font-size:18px;padding:2px 6px;">${em}</button>`).join('')}</div>
+            <form id="send-form" class="composer-inner">
+              <input id="msg-input" class="input" maxlength="1000" placeholder="Type a message..." />
+              <button type="submit" class="btn btn-teal">Send</button>
+            </form>
+          </div>
+        </main>
+      </div>`;
+
+      updateClockText();
+      renderWorkspaceListAndHead();
+      renderMessages();
+
+      document.getElementById('ws-theme').onclick = toggleTheme;
+      document.getElementById('ws-out').onclick = () => signOut(auth);
+      document.getElementById('sb-world').onclick = () => { state.sbTab = 'world'; renderWorkspaceListAndHead(); document.getElementById('sb-world').classList.add('active'); document.getElementById('sb-direct').classList.remove('active'); };
+      document.getElementById('sb-direct').onclick = () => { state.sbTab = 'direct'; renderWorkspaceListAndHead(); document.getElementById('sb-direct').classList.add('active'); document.getElementById('sb-world').classList.remove('active'); };
+      const mb = document.getElementById('mob-back'); if (mb) mb.onclick = () => { state.showChatMobile = false; render(); };
+      const cd = document.getElementById('clear-dm');
+      if (cd) cd.onclick = () => confirmDialog('Clear conversation?', 'Delete loaded messages in this private chat?', async () => {
+        try {
+          const batch = writeBatch(db);
+          state.messages.forEach((m) => batch.delete(doc(db, 'directChats', state.active.id, 'messages', m.id)));
+          batch.update(doc(db, 'directChats', state.active.id), { lastMessage: '', lastSenderCode: '', updatedAt: serverTimestamp() });
+          await batch.commit();
+          toast('Conversation cleared.', 'info');
+        } catch {
+          toast('Could not clear conversation.', 'error');
+        }
+      });
+      document.querySelectorAll('[data-em]').forEach((b) => {
+        b.onclick = () => { const i = document.getElementById('msg-input'); i.value += b.dataset.em; i.focus(); };
+      });
+      document.getElementById('send-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('msg-input');
+        const text = inp.value.trim();
+        if (!text) return;
+        inp.value = '';
+        const batch = writeBatch(db);
+        if (state.active.kind === 'world') {
+          batch.set(doc(collection(db, 'worldChannels', state.active.id, 'messages')), {
+            channelId: state.active.id, senderUid: state.user.uid, senderCode: state.profile.code,
+            senderNickname: state.profile.nickname, senderColor: state.profile.avatarColor,
+            text, replyToCode: '', replyToSnippet: '', createdAt: serverTimestamp(),
+          });
+        } else {
+          batch.set(doc(collection(db, 'directChats', state.active.id, 'messages')), {
+            senderUid: state.user.uid, senderCode: state.profile.code,
+            senderNickname: state.profile.nickname, senderColor: state.profile.avatarColor,
+            text, replyToCode: '', replyToSnippet: '', createdAt: serverTimestamp(),
+          });
+          batch.update(doc(db, 'directChats', state.active.id), {
+            lastMessage: text.slice(0, 140), lastSenderCode: state.profile.code, updatedAt: serverTimestamp(),
+          });
+        }
+        try { await batch.commit(); } catch { inp.value = text; toast('Failed to send message.', 'error'); }
+      };
+    };
+
+    onAuthStateChanged(auth, async (u) => {
+      state.user = u;
+      cleanupSubs();
+      if (!u) { state.profile = null; state.unlocked = true; state.setupNotice = ''; render(); return; }
+      const intent = state.pendingIntent;
+      try {
+        const snap = await getDoc(doc(db, 'users', u.uid));
+        if (!snap.exists()) {
+          state.profile = null;
+          state.setupNotice = '';
+          if (intent?.code && /^\d{6}$/.test(intent.code)) {
+            const taken = await getDoc(doc(db, 'publicCodes', intent.code));
+            if (taken.exists()) {
+              state.pendingIntent = null;
+              state.setupNotice = `Code #${intent.code} is already logged in by another user. Please choose a different 6-digit code.`;
+              toast(state.setupNotice, 'error');
+            }
+          }
+          render();
+          return;
+        }
+        state.profile = snap.data();
+        state.setupNotice = '';
+        safeSet('enormous_chat_last_code', state.profile.code);
+        if (intent?.mode === 'login') {
+          if (intent.code !== state.profile.code) {
+            state.pendingIntent = null;
+            state.authError = `That account owns #${state.profile.code}, not #${intent.code}.`;
+            await signOut(auth);
+            return;
+          }
+          const h = await hashPin(intent.password);
+          state.unlocked = !state.profile.pinHash || h === state.profile.pinHash;
+          if (!state.unlocked) toast('Incorrect secret password.', 'error');
+        } else if (intent?.mode === 'signup') {
+          if (intent.code && /^\d{6}$/.test(intent.code) && intent.code !== state.profile.code) {
+            const taken = await getDoc(doc(db, 'publicCodes', intent.code));
+            if (taken.exists()) {
+              toast(`Code #${intent.code} is already logged in by another user. Signed in to your own code #${state.profile.code}.`, 'error');
+            }
+          }
+          state.unlocked = !state.profile.pinHash;
+        } else {
+          state.unlocked = !state.profile.pinHash;
+        }
+        state.pendingIntent = null;
+        if (state.unlocked) startSubs();
+        render();
+      } catch (err) {
+        state.authError = err?.message || 'Could not load profile.';
+        await signOut(auth);
+      }
+    });
+  </script>
+</body>
+</html>
